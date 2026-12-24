@@ -1,0 +1,12 @@
+# Yêu cầu thư viện để chạy ứng dụng demo VSL bản 432 trên laptop (Python 3.10–3.12)
+# Cài PyTorch CPU trước (nhẹ, không cần GPU):
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch
+# Sau đó cài các thư viện còn lại:
+#   pip install -r requirements.txt
+
+numpy<2
+opencv-python>=4.8
+mediapipe==0.10.21
+Pillow>=10.0
+gTTS>=2.5
+pygame>=2.5

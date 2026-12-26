@@ -1,19 +1,9 @@
 # Chạy demo VSL 468
 
-Giải nén gói, mở thư mục trong VS Code và chạy `CHAY_468.bat`. Khi terminal báo
-`Running on http://127.0.0.1:8765`, mở địa chỉ đó trong trình duyệt.
+Giải nén repo, mở thư mục `Demo_Web_VSL_468` trong VS Code và chạy `CHAY_468.bat`. Khi terminal báo `Running on http://127.0.0.1:8765`, mở địa chỉ đó trong trình duyệt.
 
-Trang có chọn camera, mở lại camera, khung hướng dẫn và landmark bàn tay trực tiếp,
-Top‑5 kèm thanh tin cậy, thời lượng ghi 5/8/12 giây, nút ghi lại, sửa nội dung,
-xác nhận đọc, sao chép và lịch sử phân biệt dự đoán với chữ đã xác nhận. Có thể
-chọn một video chứa một ký hiệu để thử thay cho webcam.
+Repo có sẵn các trọng số `.npz` và `models/VSL_DIP_du_lieu.zip` ở dạng inference-only: ZIP này chỉ gồm `weights.npz` và `selection.json`, đủ cho nhánh 432/468 lúc nhận diện. Các mảng `train.npz`, `val.npz`, `test.npz` không cần để chạy demo và không được đưa lên repo.
 
-Lần đầu cần Internet để cài thư viện và tải model MediaPipe. Phần vẽ landmark
-trên trình duyệt tải thư viện Tasks Vision/WASM từ jsDelivr/MediaPipe; video
-không được gửi tới dịch vụ MediaPipe. Cần cài Python 3.12 x64. Các model VSL
-432 và checkpoint 468 đã nằm trong thư mục `models`.
+Lần đầu cần Internet để cài thư viện, tải hai model MediaPipe `.task` và tải thư viện Tasks Vision/WASM cho khung xương trên trình duyệt. Cần Python 3.12 x64.
 
-Khi giao diện hiện dự đoán, bấm gợi ý để đưa chữ vào ô sửa. Chỉnh chữ nếu cần,
-rồi bấm **Xác nhận và đọc**. Trình duyệt cần có giọng tiếng Việt để đọc thành
-tiếng. Nếu vùng landmark báo chưa tải được, kiểm tra Internet rồi bấm **Mở lại
-camera**.
+Giao diện hỗ trợ webcam/video, Top‑5, chọn thời lượng 5/8/12 giây, landmark bàn tay, xác nhận đọc và lịch sử. Nếu dự đoán hiện ra, kiểm tra chữ rồi xác nhận trước khi đọc.

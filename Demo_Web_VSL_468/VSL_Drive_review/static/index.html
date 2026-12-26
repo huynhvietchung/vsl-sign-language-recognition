@@ -1,0 +1,37 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>VSL · Nhận diện ký hiệu</title>
+<link rel="stylesheet" href="/static/style.css">
+<header><nav><strong><i data-i="hand"></i> VSL</strong><button id="help"><i data-i="help"></i>Hướng dẫn</button><button id="settings" aria-label="Cài đặt"><i data-i="gear"></i></button></nav></header>
+<main>
+<section><h1>Nhận diện ký hiệu</h1><div class="tabs"><button id="cam" aria-pressed="true"><i data-i="camera"></i>Camera</button><button id="upload" aria-pressed="false"><i data-i="upload"></i>Tải video</button></div></section>
+<div class="layout"><div>
+<div class="camera-bar"><label for="camDevice">Camera</label><select id="camDevice"><option value="">Mặc định</option></select><button id="reopenCamera" type="button">Mở lại camera</button></div>
+<div id="stage">
+<video muted playsinline id="view"></video>
+<canvas id="landmarks" class="landmark-overlay" aria-hidden="true"></canvas>
+<div id="placeholder"><i data-i="camera"></i><b>Camera đang tắt</b><span>Đặt mặt, vai và hai tay trong khung hình</span></div>
+<div id="frameGuide" class="frame-guide" hidden><div class="guide-box"></div><span>Giữ mặt, vai và hai tay trong vùng này</span></div>
+<div id="trackingBadge" class="tracking-badge" hidden>Đang nạp MediaPipe…</div>
+<div id="badge">Camera đang tắt</div>
+<div class="corners"></div>
+<button id="expand" aria-label="Toàn màn hình"><i data-i="expand"></i></button>
+</div>
+<div class="actions recording-controls"><label for="duration">Thời lượng</label><select id="duration"><option value="5">5 giây</option><option value="8" selected>8 giây</option><option value="12">12 giây</option></select><button id="go">Bật camera</button><button id="retry" hidden>Ghi lại</button><button id="other" hidden></button></div>
+<input type="file" id="file" accept="video/*" hidden>
+<p id="message" role="status"></p></div>
+<aside>
+<div class="row"><i data-i="wave"></i><h2>Gợi ý nhận diện (Top‑5)</h2><small>VSL 468</small></div>
+<p id="recognitionStatus" class="recognition-status">Chưa có lượt nhận diện</p>
+<details id="choices" hidden>
+<summary><span id="choiceTitle">Gợi ý nhận diện</span><span id="rank"></span></summary>
+<div id="options" role="group" aria-label="Các câu theo thứ tự dự đoán"></div>
+</details>
+<label class="answer-label" for="answer">Nội dung sẽ phát âm (có thể sửa)</label>
+<div class="answer-row"><input id="answer" type="text" autocomplete="off" placeholder="Chọn gợi ý hoặc nhập nội dung"><button id="clearAnswer" type="button">Bỏ</button></div>
+<div class="actions result-actions"><button id="confirmRead" disabled><i data-i="sound"></i>Xác nhận và đọc</button><button id="copy" disabled><i data-i="copy"></i>Sao chép</button></div>
+<p id="audioStatus" class="audio-status" role="status">Âm thanh: Chưa phát</p>
+<div class="row history"><h2>Lịch sử phiên</h2><button id="clear" aria-label="Xóa lịch sử"><i data-i="trash"></i></button></div>
+<div id="list"></div>
+</aside></div></main>
+<dialog id="guide"><h2>Nhận diện một ký hiệu</h2><ol><li>Bật camera; khung xanh và các điểm MediaPipe giúp canh vị trí bàn tay.</li><li>Giữ mặt, vai và hai tay trong khung, chọn thời lượng rồi bắt đầu ký.</li><li>Chọn gợi ý Top‑5 hoặc sửa nội dung trước khi xác nhận đọc.</li></ol><p>Landmark được vẽ trong trình duyệt. Nếu không có mạng, phần khung xương có thể không tải; nhận diện VSL 468 vẫn chạy qua máy chủ cục bộ. Mô hình thử nghiệm có thể đoán sai, hãy kiểm tra chữ trước khi sử dụng.</p><form method="dialog"><button>Đã hiểu</button></form></dialog>
+<dialog id="prefs"><h2>Cài đặt</h2><label><input id="mirror" type="checkbox" checked> Lật hình xem trước của camera</label><label>Tốc độ đọc <select id="rate"><option>0.8</option><option selected>1</option><option>1.2</option></select></label><form method="dialog"><button>Xong</button></form></dialog>
+<script src="/static/app.js?v=4685"></script></html>

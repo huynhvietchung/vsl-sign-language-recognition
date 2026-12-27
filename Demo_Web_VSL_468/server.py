@@ -1,14 +1,18 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import quote
+from urllib.request import Request, urlopen
 import cv2
 import numpy as np
-from flask import Flask, request, jsonify, send_from_directory
-from infer_ctc import VSLCTCPredictor as VSLPredictor
+from flask import Flask, Response, request, jsonify, send_from_directory
+from infer_cnn_bigru import VSLPredictor as VSLWordPredictor
+from infer_ctc import VSLCTCPredictor
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, static_folder=str(ROOT / 'VSL_Drive_review/static'))
 app.config.update(MAX_CONTENT_LENGTH=128*1024*1024, MAX_FORM_PARTS=300)
-predictor = None
+predictor_word = None
+predictor_sentence = None
 
 @app.get('/')
 def home():
@@ -31,6 +35,18 @@ def bounded_frame(image):
         scale=800/max(h,w)
         image=cv2.resize(image,(max(1,round(w*scale)),max(1,round(h*scale))),interpolation=cv2.INTER_AREA)
     return image
+
+@app.get('/tts')
+def tts():
+    text = (request.args.get('q') or '').strip()
+    if not text:
+        return jsonify(error='Thiếu nội dung đọc.'), 400
+    url = f'https://translate.google.com/translate_tts?ie=UTF-8&q={quote(text)}&tl=vi&client=tw-ob'
+    req = Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+    with urlopen(req, timeout=10) as resp:
+        audio = resp.read()
+    return Response(audio, mimetype='audio/mpeg')
+
 
 @app.post('/predict')
 def predict():
@@ -58,10 +74,13 @@ def predict():
                 frame=cv2.imdecode(np.frombuffer(request.files[str(i)].read(),np.uint8),cv2.IMREAD_COLOR)
                 if frame is None: raise ValueError('Không đọc được khung hình.')
                 frames.append(bounded_frame(frame))
-        return jsonify(model='468', **predictor.predict_clip(frames))
+        mode = request.form.get('mode', 'sentence')
+        active_predictor = predictor_word if mode == 'word' else predictor_sentence
+        return jsonify(model='468', mode=mode, **active_predictor.predict_clip(frames))
     except (ValueError,KeyError,cv2.error) as exc:
         return jsonify(error=str(exc)),400
 
 if __name__=='__main__':
-    predictor=VSLPredictor()
-    app.run(host='127.0.0.1',port=8764,threaded=False)
+    predictor_word = VSLWordPredictor()
+    predictor_sentence = VSLCTCPredictor()
+    app.run(host='127.0.0.1',port=8763,threaded=False)

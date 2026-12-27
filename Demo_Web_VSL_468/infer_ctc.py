@@ -97,6 +97,12 @@ class VSLCTCPredictor:
         )
         self._hand_detector = mp_vision.HandLandmarker.create_from_options(hand_opts)
         self._pose_detector = mp_vision.PoseLandmarker.create_from_options(pose_opts)
+        self._fallback_predictor = None
+        try:
+            from infer_cnn_bigru import VSLPredictor as _FallbackPredictor
+            self._fallback_predictor = _FallbackPredictor()
+        except Exception:
+            pass
 
     def predict_clip(self, frames_bgr: Sequence[np.ndarray]) -> dict[str, object]:
         if not frames_bgr or not all(base._is_valid_frame(frame) for frame in frames_bgr):
@@ -128,16 +134,8 @@ class VSLCTCPredictor:
             sentence = self.predict_features(sequence)
 
         if not sentence:
-            # Fallback: pick top non-blank token if CTC greedy decode returned all blanks
-            arr = np.asarray(sequence, dtype=np.float32)
-            with torch.no_grad():
-                lp = self.model(torch.from_numpy(arr).unsqueeze(0))[:, 0, 1:]  # (T, V-1)
-                best_vals, best_ids = lp.max(dim=-1)
-                top_t = int(best_vals.argmax().item())
-                word = self.id_to_word.get(int(best_ids[top_t].item()) + 1, "")
-                conf = round(float(torch.exp(best_vals[top_t]).item()), 4)
-            if word:
-                return {"status": "ok", "suggestions": [(word, conf)]}
+            if self._fallback_predictor is not None:
+                return self._fallback_predictor.predict_clip(frames_bgr)
             return {"status": "ok", "suggestions": [("(Chưa nhận diện được)", 0.0)]}
         return {"status": "ok", "suggestions": [(sentence, 1.0)]}
 

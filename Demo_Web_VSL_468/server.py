@@ -5,7 +5,7 @@ from urllib.request import Request, urlopen
 import cv2
 import numpy as np
 from flask import Flask, Response, request, jsonify, send_from_directory
-from infer_cnn_bigru import VSLPredictor as VSLWordPredictor
+from infer_468 import VSLPredictor as VSLWordPredictor
 from infer_ctc import VSLCTCPredictor
 
 ROOT = Path(__file__).resolve().parent
@@ -81,6 +81,6 @@ def predict():
         return jsonify(error=str(exc)),400
 
 if __name__=='__main__':
-    predictor_word = VSLWordPredictor()
     predictor_sentence = VSLCTCPredictor()
+    predictor_word = VSLWordPredictor()
     app.run(host='127.0.0.1',port=8763,threaded=False)

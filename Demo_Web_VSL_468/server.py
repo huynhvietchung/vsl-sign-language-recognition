@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import cv2
 import numpy as np
 from flask import Flask, request, jsonify, send_from_directory
-from infer_468 import VSLPredictor
+from infer_ctc import VSLCTCPredictor as VSLPredictor
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, static_folder=str(ROOT / 'VSL_Drive_review/static'))
@@ -63,5 +63,5 @@ def predict():
         return jsonify(error=str(exc)),400
 
 if __name__=='__main__':
-    predictor=VSLPredictor(mode='luon_hien')
-    app.run(host='127.0.0.1',port=8765,threaded=False)
+    predictor=VSLPredictor()
+    app.run(host='127.0.0.1',port=8764,threaded=False)

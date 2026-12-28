@@ -1,5 +1,4 @@
-﻿**/.venv/
+**/.venv/
 **/__pycache__/
 *.py[cod]
-**/VSL_DIP_du_lieu.zip
 **/models/*.task

@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <header><nav><strong><i data-i="hand"></i> VSL</strong><button id="help"><i data-i="help"></i>Hướng dẫn</button><button id="settings" aria-label="Cài đặt"><i data-i="gear"></i></button></nav></header>
 <main>
-<section><h1>Nhận diện ký hiệu</h1><div class="tabs"><button id="cam" aria-pressed="true"><i data-i="camera"></i>Camera</button><button id="upload" aria-pressed="false"><i data-i="upload"></i>Tải video</button></div></section>
+<section><h1>Nhận diện ký hiệu</h1><div class="tabs"><button id="cam" aria-pressed="true"><i data-i="camera"></i>Camera</button><button id="upload" aria-pressed="false"><i data-i="upload"></i>Tải video</button><select id="recMode" style="margin-left:8px;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;font-weight:600;background:#fff;" title="Chọn chế độ nhận diện"><option value="word" selected>1 ký hiệu (Top-5)</option><option value="sentence">Cả câu (thử nghiệm)</option></select></div></section>
 <div class="layout"><div>
 <div class="camera-bar"><label for="camDevice">Camera</label><select id="camDevice"><option value="">Mặc định</option></select><button id="reopenCamera" type="button">Mở lại camera</button></div>
 <div id="stage">

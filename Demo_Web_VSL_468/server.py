@@ -1,14 +1,17 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import quote
+from urllib.request import Request, urlopen
 import cv2
 import numpy as np
-from flask import Flask, request, jsonify, send_from_directory
-from infer_468 import VSLPredictor
+from flask import Flask, Response, request, jsonify, send_from_directory
+from infer_468 import VSLPredictor as VSLWordPredictor
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, static_folder=str(ROOT / 'VSL_Drive_review/static'))
 app.config.update(MAX_CONTENT_LENGTH=128*1024*1024, MAX_FORM_PARTS=300)
-predictor = None
+predictor_word = None
+predictor_sentence = None
 
 @app.get('/')
 def home():
@@ -32,8 +35,21 @@ def bounded_frame(image):
         image=cv2.resize(image,(max(1,round(w*scale)),max(1,round(h*scale))),interpolation=cv2.INTER_AREA)
     return image
 
+@app.get('/tts')
+def tts():
+    text = (request.args.get('q') or '').strip()
+    if not text:
+        return jsonify(error='Thiếu nội dung đọc.'), 400
+    url = f'https://translate.google.com/translate_tts?ie=UTF-8&q={quote(text)}&tl=vi&client=tw-ob'
+    req = Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+    with urlopen(req, timeout=10) as resp:
+        audio = resp.read()
+    return Response(audio, mimetype='audio/mpeg')
+
+
 @app.post('/predict')
 def predict():
+    global predictor_sentence
     if request.headers.get('X-VSL') != 'local':
         return jsonify(error='Yêu cầu không hợp lệ.'),403
     frames=[]
@@ -58,10 +74,24 @@ def predict():
                 frame=cv2.imdecode(np.frombuffer(request.files[str(i)].read(),np.uint8),cv2.IMREAD_COLOR)
                 if frame is None: raise ValueError('Không đọc được khung hình.')
                 frames.append(bounded_frame(frame))
-        return jsonify(model='468', **predictor.predict_clip(frames))
+        mode = request.form.get('mode', 'word')
+        if mode == 'word':
+            active_predictor = predictor_word
+        elif mode == 'sentence':
+            if predictor_sentence is None:
+                try:
+                    from infer_ctc import VSLCTCPredictor
+                    predictor_sentence = VSLCTCPredictor()
+                except (ImportError, OSError, RuntimeError, ValueError, KeyError):
+                    app.logger.exception("Could not initialize sentence recognition")
+                    return jsonify(error='Chưa nạp được mô hình câu thử nghiệm. Bạn vẫn có thể dùng chế độ một ký hiệu.'), 503
+            active_predictor = predictor_sentence
+        else:
+            return jsonify(error='Chế độ nhận diện không hợp lệ.'), 400
+        return jsonify(model='468', mode=mode, **active_predictor.predict_clip(frames))
     except (ValueError,KeyError,cv2.error) as exc:
         return jsonify(error=str(exc)),400
 
 if __name__=='__main__':
-    predictor=VSLPredictor(mode='luon_hien')
+    predictor_word = VSLWordPredictor(mode='luon_hien')
     app.run(host='127.0.0.1',port=8765,threaded=False)

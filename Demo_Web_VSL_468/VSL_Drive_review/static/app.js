@@ -35,6 +35,7 @@ function state(){
  go.disabled=busy;go.className=recording?'stop':'';
  go.innerHTML=busy?'Đang xử lý…':recording?icon('stop')+'Dừng và nhận diện':upload?icon('upload')+(ready?'Nhận diện':'Chọn video'):ready?icon('record')+'Bắt đầu ký':icon('camera')+'Bật camera';
  other.hidden=!ready&&!busy;other.innerHTML=recording||busy?'Hủy':upload?'Đổi video':icon('off')+'Tắt camera';
+ $('recMode').disabled=busy||recording;
  duration.disabled=upload||busy||recording;
  $('retry').hidden=!retryAvailable||busy||recording;
 }
@@ -49,7 +50,7 @@ function reset(){
 $('cam').onclick=()=>{if(upload){upload=false;reset()}};
 $('upload').onclick=()=>{if(!upload){upload=true;reset()}file.click()};
 $('mirror').onchange=state;$('help').onclick=()=>$('guide').showModal();$('settings').onclick=()=>$('prefs').showModal();
-camDevice.onchange=()=>{if(!upload&&stream&&!recording&&!busy)openCam()};
+camDevice.onchange=()=>{if(!upload&&!recording&&!busy)openCam()};
 $('reopenCamera').onclick=()=>{if(!upload&&!busy)openCam()};
 $('expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen();
 window.addEventListener('pagehide',reset);
@@ -60,14 +61,24 @@ function frameBrightness(){if(!v.videoWidth||!v.videoHeight)return 0;pctx.drawIm
 async function listCams(){if(!navigator.mediaDevices?.enumerateDevices)return;const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'),cur=camDevice.value;camDevice.replaceChildren();const def=document.createElement('option');def.value='';def.textContent='Mặc định';camDevice.append(def);devs.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('Camera '+(i+1));camDevice.append(o)});if([...camDevice.options].some(o=>o.value===cur))camDevice.value=cur}
 async function openCam(){
  const id=++version;busy=true;state();say('Hãy cho phép trình duyệt sử dụng camera.');setRecognitionStatus('Đang mở camera…','idle');
- stream?.getTracks().forEach(t=>t.stop());stream=null;
+ stopHandTracking();stream?.getTracks().forEach(t=>t.stop());stream=null;
  try{
-  const vc={width:{ideal:640,max:960},height:{ideal:480,max:720}};if(camDevice.value)vc.deviceId={exact:camDevice.value};
-  const s=await navigator.mediaDevices.getUserMedia({video:vc,audio:false});if(id!==version){s.getTracks().forEach(t=>t.stop());return}
+  const vc={width:{ideal:640},height:{ideal:480}};if(camDevice.value)vc.deviceId={exact:camDevice.value};
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera cần localhost hoặc HTTPS.');
+  let s;
+  try{s=await navigator.mediaDevices.getUserMedia({video:vc,audio:false})}
+  catch(error){
+   if(id!==version)return;
+   if(!vc.deviceId||!['NotFoundError','OverconstrainedError','NotReadableError'].includes(error.name))throw error;
+   camDevice.value='';
+   delete vc.deviceId;
+   s=await navigator.mediaDevices.getUserMedia({video:vc,audio:false});
+  }
+  if(id!==version){s.getTracks().forEach(t=>t.stop());return}
   stream=s;v.srcObject=s;s.getVideoTracks()[0].onended=()=>{if(stream===s){reset();say('Camera đã ngắt kết nối.')}};
-  await v.play();await listCams();const activeId=s.getVideoTracks()[0].getSettings?.().deviceId;if(activeId&&[...camDevice.options].some(o=>o.value===activeId))camDevice.value=activeId;
+  await v.play();await listCams().catch(()=>{});const activeId=s.getVideoTracks()[0].getSettings?.().deviceId;if(activeId&&[...camDevice.options].some(o=>o.value===activeId))camDevice.value=activeId;
   if(id===version){say('Giữ vai và hai tay trong khung hình. Mỗi lượt tối đa '+duration.value+' giây.');setRecognitionStatus('Camera sẵn sàng · đang bật khung xương tay','idle');startHandTracking();setTimeout(()=>{if(id===version&&stream===s&&!recording&&frameBrightness()<5)say('Khung hình camera đang đen. Mở Cài đặt (⚙) để đổi camera hoặc kiểm tra nắp che.')},500)}
- }catch(e){if(id===version){reset();say('Không mở được camera. Kiểm tra quyền truy cập và đóng ứng dụng khác đang dùng camera.');setRecognitionStatus('Không mở được camera','error')}}
+ }catch(e){if(id===version){reset();say('Không mở được camera. '+(e.name==='NotAllowedError'?'Hãy cấp quyền Camera cho trang trong trình duyệt và Windows.':e.name==='NotReadableError'?'Hãy tắt camera ở tab khác hoặc kiểm tra OBS.':e.message)+'');setRecognitionStatus('Không mở được camera','error')}}
  finally{if(id===version){busy=false;state()}}
 }
 
@@ -75,16 +86,10 @@ async function openCam(){
 async function loadHandLandmarker(){
  if(handLandmarker)return handLandmarker;
  if(!handLandmarkerPromise)handLandmarkerPromise=(async()=>{
-  let sdk=null,lastImportError=null;
-  for(const cdn of ['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs','https://unpkg.com/@mediapipe/tasks-vision/vision_bundle.mjs']){
-   try{sdk=await import(cdn);break}catch(error){lastImportError=error}
-  }
-  if(!sdk?.HandLandmarker)throw new Error('Không tải được thư viện MediaPipe từ CDN. '+(lastImportError?.message||''));
-  const modelResponse=await fetch('/models/hand_landmarker.task',{method:'HEAD',cache:'no-store'});
-  if(!modelResponse.ok)throw new Error('Server không phục vụ được hand_landmarker.task (HTTP '+modelResponse.status+'). Hãy tắt server cũ rồi chạy lại CHAY_468.bat.');
-  const {HandLandmarker}=sdk;
+  const {FilesetResolver,HandLandmarker}=await import('/static/mediapipe/vision_bundle.js');
+  const vision=await FilesetResolver.forVisionTasks('/static/mediapipe/wasm');
   const options={baseOptions:{modelAssetPath:'/models/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2};
-  try{return await HandLandmarker.createFromOptions(options)}catch(gpuError){options.baseOptions.delegate='CPU';return await HandLandmarker.createFromOptions(options)}
+  try{return await HandLandmarker.createFromOptions(vision,options)}catch(gpuError){options.baseOptions.delegate='CPU';return await HandLandmarker.createFromOptions(vision,options)}
  })();
  try{handLandmarker=await handLandmarkerPromise;return handLandmarker}catch(error){handLandmarkerPromise=null;throw error}
 }
@@ -108,19 +113,30 @@ function drawHandLandmarks(result){
 }
 function trackHands(now){
  if(!trackerEnabled||!stream)return;
- if(v.readyState>=2&&now-lastLandmarkAt>55){lastLandmarkAt=now;try{const result=handLandmarker.detectForVideo(v,now),count=drawHandLandmarks(result);$('trackingBadge').textContent=count?`MediaPipe · ${count} ${count===1?'tay':'tay'}`:'Đưa tay vào khung hình'}catch{$('trackingBadge').textContent='Đang chờ camera…'}}
+ if(!busy&&v.readyState>=2&&now-lastLandmarkAt>85){lastLandmarkAt=now;try{const result=handLandmarker.detectForVideo(v,now),count=drawHandLandmarks(result);$('trackingBadge').textContent=count?`MediaPipe · ${count} ${count===1?'tay':'tay'}`:'Đưa tay vào khung hình'}catch{$('trackingBadge').textContent='Đang chờ camera…'}}
  trackerFrame=requestAnimationFrame(trackHands);
 }
 const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
 function snap(){if(canvas.width!==v.videoWidth||canvas.height!==v.videoHeight){canvas.width=v.videoWidth;canvas.height=v.videoHeight}ctx.drawImage(v,0,0);if(frameBrightness()>=5)brightCount++;return new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.95))}
+let recordingStarted=0;
+let wordDuration='1.2',sentenceDuration='8';
+$('recMode').onchange=()=>{
+ const sentence=$('recMode').value==='sentence';
+ if(sentence)wordDuration=duration.value;else sentenceDuration=duration.value;
+ duration.options[0].disabled=sentence;
+ duration.options[1].disabled=sentence;
+ duration.value=sentence?sentenceDuration:wordDuration;
+};
 function start(){
  frames=[];brightCount=0;currentHistoryItem=null;retryAvailable=false;recording=true;state();setAnswer('');setRecognitionStatus('Đang ghi · giữ trọn ký hiệu trong khung','active');say('Đang ghi. Bạn có thể dừng sớm hoặc chờ hết thời lượng đã chọn.');
- const startTime=performance.now(),limit=Number(duration.value)||8;
- timer=setInterval(()=>{const t=(performance.now()-startTime)/1000;badge.textContent=`Đang ghi · ${t.toFixed(1)} / ${limit} s`;frames.push(snap());if(t>=limit)processClip()},100);
+ const startTime=recordingStarted=performance.now(),limit=Number(duration.value)||8;
+ timer=setInterval(()=>{const t=(performance.now()-startTime)/1000;badge.textContent=`Đang ghi · ${t.toFixed(1)} / ${limit} s`;frames.push(snap());if(t>=limit)processClip()},limit===1.2?40:limit===2.5?75:100);
 }
 async function clipData(){const data=new FormData();const modeEl=document.getElementById('recMode');data.append('mode',modeEl?modeEl.value:'word');if(upload){v.pause();if(!videoFile||videoFile.size>99000000)throw Error('Chọn video nhỏ hơn 99 MB.');data.append('video',videoFile)}else{const captured=frames,n=captured.length;data.append('total',String(n));for(let i=0;i<n;i++){const image=await captured[i];if(!image)throw Error('Thiếu ảnh camera. Hãy ghi lại.');data.append(String(i),image,'frame.jpg')}}return data}
 async function processClip(){
  clearInterval(timer);recording=false;busy=true;retryAvailable=false;state();setAnswer('');currentHistoryItem=null;setRecognitionStatus('Đang trích xuất đặc trưng và nhận diện…','active');say('Đang phân tích chuyển động…');
+ if(!upload){clearLandmarks();$('trackingBadge').textContent='Đã ghi xong'}
+ const processingStarted=performance.now();
  const id=++version;controller=new AbortController();
  try{
   if(!upload&&frames.length<8)throw Error('Lượt ghi quá ngắn. Hãy ghi lại một ký hiệu trọn vẹn.');
@@ -129,6 +145,10 @@ async function processClip(){
   const r=await fetch('/predict',{method:'POST',body:data,headers:{'X-VSL':'local'},signal:controller.signal});
   if(!r.headers.get('content-type')?.includes('json'))throw Error('Không thể phân tích video. Thử ghi lại.');
   const result=await r.json();if(id!==version)return;if(!r.ok)throw Error(result.error);if(result.model!=='468')throw Error('Hãy khởi động lại máy chủ VSL 468.');showPredictions(result);
+  if(!upload){
+   const end=performance.now(),seconds=ms=>(ms/1000).toFixed(1).replace('.',',');
+   say('Ghi '+seconds(processingStarted-recordingStarted)+' s · xử lý '+seconds(end-processingStarted)+' s · tổng '+seconds(end-recordingStarted)+' s');
+  }
  }catch(e){if(id===version){const message=e instanceof TypeError?'Không kết nối được dịch vụ nhận diện trên máy.':e.message;say(message);setRecognitionStatus(message,'error')}}
  finally{if(id===version){frames=[];busy=false;retryAvailable=true;state()}}
 }

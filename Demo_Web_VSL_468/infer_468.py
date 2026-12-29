@@ -12,6 +12,7 @@ The 468 checkpoint is an additional branch. It is blended with the existing
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Sequence
 
@@ -293,6 +294,17 @@ class VSLPredictor(base.VSLPredictor):
         examples = ((18 * (z @ self._bank468.T)).exp() @ one_hot / counts).clamp(min=1e-8).log()
         return (0.6 * logits + 0.4 * examples).cpu().numpy()
 
+    def _extract_hand_regions(self, frames_bgr: Sequence[np.ndarray]):
+        base_frames = base._sample_8_bgr_for_dip(frames_bgr)
+        base_raw = base._extract_dip_features(base_frames, self._holistic, self._hog)
+        extra_times = _extra_times(base_raw["j"])
+        extra_frames = _sample_at_times(frames_bgr, extra_times)
+        extra_raw = base._extract_dip_features(extra_frames, self._holistic, self._hog)
+        return base_raw, extra_times, extra_raw
+
+    def _detect_poses(self, images):
+        return [self._pose_detector.detect(image) for image in images]
+
     def predict_clip(self, frames_bgr: Sequence[np.ndarray]) -> dict[str, object]:
         if not frames_bgr or not all(base._is_valid_frame(frame) for frame in frames_bgr):
             return {"status": "invalid_clip", "suggestions": []}
@@ -300,26 +312,29 @@ class VSLPredictor(base.VSLPredictor):
             raise base.ModelLoadError("Bộ dò MediaPipe chưa được khởi tạo.")
 
         with self._lock:
-            frames32 = base._sample_32_rgb_for_tasks(frames_bgr, self._clahe)
-            sequence = np.zeros((32, 96), dtype=np.float32)
-            for index, rgb in enumerate(frames32):
-                image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
-                hand = self._hand_detector.detect(image)
-                pose = self._pose_detector.detect(image)
-                sequence[index] = base._extract_96_frame_features(hand, pose)
+            # Each detector owns a separate graph. Keep its frames in temporal order
+            # and finish all three graphs before releasing the predictor lock.
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                regions = workers.submit(self._extract_hand_regions, frames_bgr)
+                images = [
+                    self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
+                    for rgb in base._sample_32_rgb_for_tasks(frames_bgr, self._clahe)
+                ]
+                poses = workers.submit(self._detect_poses, images)
+                hands = [self._hand_detector.detect(image) for image in images]
+                sequence = np.stack([
+                    base._extract_96_frame_features(hand, pose)
+                    for hand, pose in zip(hands, poses.result())
+                ])
+                base_raw, extra_times, extra_raw = regions.result()
 
             hand_count = int((sequence[:, 94:96] > 0.5).any(axis=1).sum())
             if hand_count < self.min_hand_frames:
                 return {"status": "invalid_clip", "suggestions": []}
 
-            base_frames = base._sample_8_bgr_for_dip(frames_bgr)
-            base_raw = base._extract_dip_features(base_frames, self._holistic, self._hog)
             dip_batch = [base_raw[key].astype(np.float32)[None] for key in ("j", "b", "h")]
             score432 = self._score_432(sequence[None], dip_batch)
 
-            extra_times = _extra_times(base_raw["j"])
-            extra_frames = _sample_at_times(frames_bgr, extra_times)
-            extra_raw = base._extract_dip_features(extra_frames, self._holistic, self._hog)
             merged_times = np.r_[np.linspace(0.08, 0.92, 8), extra_times].astype(np.float32)
             order = np.argsort(merged_times, kind="stable")
             times = merged_times[order][None]

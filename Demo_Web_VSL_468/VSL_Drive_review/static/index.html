@@ -15,7 +15,7 @@
 <div class="corners"></div>
 <button id="expand" aria-label="Toàn màn hình"><i data-i="expand"></i></button>
 </div>
-<div class="actions recording-controls"><label for="duration">Thời lượng</label><select id="duration"><option value="5">5 giây</option><option value="8" selected>8 giây</option><option value="12">12 giây</option></select><button id="go">Bật camera</button><button id="retry" hidden>Ghi lại</button><button id="other" hidden></button></div>
+<div class="actions recording-controls"><label for="duration">Thời lượng</label><select id="duration"><option value="1.2" selected>1,2 giây</option><option value="2.5">2,5 giây</option><option value="5">5 giây</option><option value="8">8 giây</option><option value="12">12 giây</option></select><button id="go">Bật camera</button><button id="retry" hidden>Ghi lại</button><button id="other" hidden></button></div>
 <input type="file" id="file" accept="video/*" hidden>
 <p id="message" role="status"></p></div>
 <aside>
@@ -32,6 +32,6 @@
 <div class="row history"><h2>Lịch sử phiên</h2><button id="clear" aria-label="Xóa lịch sử"><i data-i="trash"></i></button></div>
 <div id="list"></div>
 </aside></div></main>
-<dialog id="guide"><h2>Nhận diện một ký hiệu</h2><ol><li>Bật camera; khung xanh và các điểm MediaPipe giúp canh vị trí bàn tay.</li><li>Giữ mặt, vai và hai tay trong khung, chọn thời lượng rồi bắt đầu ký.</li><li>Chọn gợi ý Top‑5 hoặc sửa nội dung trước khi xác nhận đọc.</li></ol><p>Landmark được vẽ trong trình duyệt. Nếu không có mạng, phần khung xương có thể không tải; nhận diện VSL 468 vẫn chạy qua máy chủ cục bộ. Mô hình thử nghiệm có thể đoán sai, hãy kiểm tra chữ trước khi sử dụng.</p><form method="dialog"><button>Đã hiểu</button></form></dialog>
+<dialog id="guide"><h2>Nhận diện một ký hiệu</h2><ol><li>Bật camera; khung xanh và các điểm MediaPipe giúp canh vị trí bàn tay.</li><li>Giữ mặt, vai và hai tay trong khung, chọn thời lượng rồi bắt đầu ký.</li><li>Chọn gợi ý Top‑5 hoặc sửa nội dung trước khi xác nhận đọc.</li></ol><p>Landmark được vẽ trong trình duyệt. Khung xương tay và nhận diện VSL 468 hoạt động cục bộ. Mô hình thử nghiệm có thể đoán sai, hãy kiểm tra chữ trước khi sử dụng.</p><form method="dialog"><button>Đã hiểu</button></form></dialog>
 <dialog id="prefs"><h2>Cài đặt</h2><label><input id="mirror" type="checkbox" checked> Lật hình xem trước của camera</label><label>Tốc độ đọc <select id="rate"><option>0.8</option><option selected>1</option><option>1.2</option></select></label><form method="dialog"><button>Xong</button></form></dialog>
-<script src="/static/app.js?v=4685"></script></html>
+<script src="/static/app.js?v=4687"></script></html>
